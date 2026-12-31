@@ -1,0 +1,29 @@
+{{define "apphead"}}<link rel="stylesheet" href="/static/page.css"><header class="stubhead c-{{.Color}}"><div class="no" aria-hidden="true">No. {{printf "%04d" .App.id}}</div><div class="in"><p>{{if .App.purpose}}{{.App.purpose}}{{else}}No purpose written down yet. It stands in the window of your company.{{end}}</p><p class="row">{{if eq .App.status "draft"}}<span class="tag">Draft</span>{{else}}{{template "badge" .App.status}} <a href="/a/{{.App.slug}}" target="_blank" rel="noopener">Open version {{.Live.n}}</a>{{end}}</p></div>{{if .Write}}<form method="post" action="/app/apps/{{.App.id}}/trial" target="_blank"><button class="btn ghost">Try the draft</button></form>{{end}}</header>
+{{$u := printf "/app/apps/%v" .App.id}}{{$t := .Tab}}<nav class="tabs" aria-label="App"><a href="{{$u}}"{{if eq $t "build"}} aria-current="page"{{end}}>Build</a><a href="{{$u}}/share"{{if eq $t "share"}} aria-current="page"{{end}}>Sharing</a><a href="{{$u}}/words"{{if eq $t "words"}} aria-current="page"{{end}}>Languages</a><a href="{{$u}}/examples"{{if eq $t "examples"}} aria-current="page"{{end}}>Examples</a><a href="{{$u}}/versions"{{if eq $t "versions"}} aria-current="page"{{end}}>Release</a><a href="{{$u}}/numbers"{{if eq $t "numbers"}} aria-current="page"{{end}}>Numbers</a></nav>{{end}}
+{{define "finds"}}{{$id := .ID}}<ul class="finds">{{range .L}}<li class="{{if .Hard}}hard{{end}}">{{if eq .At "share"}}<a href="/app/apps/{{$id}}/share">{{.Where}}</a>{{else if eq .At "words"}}<a href="/app/apps/{{$id}}/words">{{.Where}}</a>{{else if .At}}<a href="/app/apps/{{$id}}?at={{.At}}">{{.Where}}</a>{{else}}<b>The app</b>{{end}}: {{.Text}}</li>{{end}}</ul>{{end}}
+{{define "whenf"}}<label>Only if <em>(leave empty for always)</em><input name="when" value="{{.}}" class="mono" placeholder='for example: floor &gt; 0' spellcheck="false" autocomplete="off"></label>{{end}}
+{{define "extradocs"}}<h2>Start an app from your own program</h2><p>This works for released apps whose sharing allows it. The key needs the right to write. Values have a neutral form: numbers such as <code>1234.5</code>, days such as <code>2026-05-31</code>, <code>yes</code> or <code>no</code>, and the short names of choices. Send texts, or numbers and true or false as JSON values.</p>
+<pre># the apps, and the questions of one of them
+curl {{.Base}}/api/v1/apps -H "Authorization: Bearer $API_KEY"
+curl {{.Base}}/api/v1/apps/1 -H "Authorization: Bearer $API_KEY"
+
+# fill it in; the day must lie in the future
+curl -X POST {{.Base}}/api/v1/apps/1/run \
+  -H "Authorization: Bearer $API_KEY" -H "Content-Type: application/json" \
+  -d '{"language":"en","answers":{"size":"two","floor":3,"lift":"no","km":18,"day":"2031-05-30","extras":["boxes"]}}'
+
+# the same result again, and deleting it with all answers
+curl {{.Base}}/api/v1/results/$KEY -H "Authorization: Bearer $API_KEY"
+curl -X DELETE {{.Base}}/api/v1/results/$KEY -H "Authorization: Bearer $API_KEY"
+
+# numbers of the last 30 days
+curl "{{.Base}}/api/v1/apps/1/numbers?days=30" -H "Authorization: Bearer $API_KEY"</pre>
+<p>The answer has a <code>status</code>: <code>done</code> with <code>values</code> and <code>text</code>, <code>working</code> while a step is out, <code>waiting</code> when a question depends on a step, or <code>stuck</code>. Calculated numbers are texts, so that no program rounds them. Missing or wrong answers give 422 and do not count as a start. Files cannot be handed over.</p>
+<h2>Put an app on a website</h2><pre>&lt;script src="{{.Base}}/embed.js" data-app="what-will-my-move-cost-1a2b3c" data-title="What will my move cost?" data-height="760"&gt;&lt;/script&gt;</pre><p>Add the address of the website under Sharing and release the app. <code>data-lang</code> chooses a language. The script adds a frame and a link below it for people whose browser blocks frames.</p>
+<h2>Receive what an app passes on</h2><p>A connection of the kind “send” gets a <code>POST</code> with JSON: <code>event</code>, <code>app</code>, <code>step</code>, <code>language</code> and <code>values</code>. If it has a secret, the header <code>X-Counterfoil-Signature</code> holds <code>t=TIME,v1=HEX</code>. HEX is the HMAC-SHA256 of the time, a point and the body. Compare it, and refuse times that are older than five minutes. A message is sent once and never repeated.</p>
+<pre>import hashlib, hmac, time
+
+def genuine(secret: str, header: str, body: bytes) -&gt; bool:
+    parts = dict(p.split("=", 1) for p in header.split(","))
+    want = hmac.new(secret.encode(), parts["t"].encode() + b"." + body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(want, parts["v1"]) and abs(time.time() - int(parts["t"])) &lt; 300</pre>{{end}}

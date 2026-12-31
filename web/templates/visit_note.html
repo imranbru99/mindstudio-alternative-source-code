@@ -1,0 +1,1 @@
+{{define "page"}}{{template "vtop" .}}<div class="ticket alone"><section class="main"><h1>{{.Title}}</h1><p class="lead">{{.Text}}</p>{{with .Contact}}<p>{{.}}</p>{{end}}{{with .App}}{{if .slug}}<p><a class="go quiet" href="/a/{{.slug}}">{{call $.T "again"}}</a></p>{{end}}{{end}}</section></div>{{template "vend" .}}{{end}}
